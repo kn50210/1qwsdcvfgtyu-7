@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voxel Craft</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game"></canvas>
+
+      <div id="crosshair">+</div>
+
+      <div id="hotbar"></div>
+
+      <div id="hud">
+        <div id="fps">FPS: --</div>
+        <div id="pos">XYZ: --</div>
+      </div>
+
+      <div id="overlay">
+        <div class="panel">
+          <h1>Voxel&nbsp;Craft</h1>
+          <p class="subtitle">A tiny Minecraft-style sandbox</p>
+          <ul class="controls">
+            <li><b>Move</b><span>W A S D</span></li>
+            <li><b>Jump</b><span>Space</span></li>
+            <li><b>Look</b><span>Mouse</span></li>
+            <li><b>Break block</b><span>Left click</span></li>
+            <li><b>Place block</b><span>Right click</span></li>
+            <li><b>Select block</b><span>1 – 8 / Scroll</span></li>
+            <li><b>Release cursor</b><span>Esc</span></li>
+          </ul>
+          <button id="play">Click to Play</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
