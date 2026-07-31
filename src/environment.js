@@ -20,7 +20,8 @@ export class Environment {
 
     this.skyColor = DAY_SKY.clone();
     scene.background = this.skyColor;
-    scene.fog = new THREE.Fog(this.skyColor.clone(), 70, 180);
+    // Fog is tuned to the streaming radius so distant chunk pop-in stays hidden.
+    scene.fog = new THREE.Fog(this.skyColor.clone(), 45, 108);
 
     // Sun & moon billboards.
     this.sunMesh = new THREE.Mesh(
