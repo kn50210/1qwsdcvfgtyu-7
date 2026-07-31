@@ -114,8 +114,14 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => player.keys.delete(e.code));
 
+// Throttle the wheel so one flick advances a single slot (a physical notch can
+// emit many wheel events, which otherwise skips across the hotbar).
+let lastWheel = 0;
 window.addEventListener('wheel', (e) => {
   if (document.pointerLockElement !== canvas) return;
+  const now = performance.now();
+  if (now - lastWheel < 90) return;
+  lastWheel = now;
   setSelected(selected + (e.deltaY > 0 ? 1 : -1));
 });
 
