@@ -1,16 +1,18 @@
 import * as THREE from 'three';
-import { isSolid } from './blocks.js';
-import { WORLD_X, WORLD_Z, WORLD_HEIGHT } from './world.js';
+import { isSolid, isLiquid } from './blocks.js';
+import { HEIGHT } from './world.js';
 
 // Axis-aligned player box (in blocks). Eyes near the top of the box.
 const WIDTH = 0.6;
-const HEIGHT = 1.8;
+const PLAYER_HEIGHT = 1.8;
 const EYE = 1.62;
 const HALF = WIDTH / 2;
 
 const GRAVITY = 28;
 const MOVE_SPEED = 5.2;
+const SPRINT_SPEED = 8.4;
 const JUMP_SPEED = 9.2;
+const SWIM_SPEED = 3.6;
 const REACH = 6;
 
 export class Player {
@@ -22,24 +24,19 @@ export class Player {
     this.yaw = 0;
     this.pitch = 0;
     this.onGround = false;
+    this.inWater = false;
     this.keys = new Set();
   }
 
   spawn() {
-    const cx = Math.floor(WORLD_X / 2);
-    const cz = Math.floor(WORLD_Z / 2);
-    const top = this.world.columnTop(cx, cz);
-    this.position.set(cx + 0.5, top + 2, cz + 0.5);
+    const y = this.world.surfaceY(8, 8);
+    this.position.set(8.5, y + 2, 8.5);
     this.velocity.set(0, 0, 0);
     this.syncCamera();
   }
 
   syncCamera() {
-    this.camera.position.set(
-      this.position.x,
-      this.position.y + EYE,
-      this.position.z,
-    );
+    this.camera.position.set(this.position.x, this.position.y + EYE, this.position.z);
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.set(this.pitch, this.yaw, 0);
   }
@@ -52,12 +49,11 @@ export class Player {
     this.pitch = Math.max(-limit, Math.min(limit, this.pitch));
   }
 
-  // Is any block overlapping the player box at a candidate position?
   collides(px, py, pz) {
     const minX = Math.floor(px - HALF);
     const maxX = Math.floor(px + HALF);
     const minY = Math.floor(py);
-    const maxY = Math.floor(py + HEIGHT);
+    const maxY = Math.floor(py + PLAYER_HEIGHT);
     const minZ = Math.floor(pz - HALF);
     const maxZ = Math.floor(pz + HALF);
     for (let y = minY; y <= maxY; y++) {
@@ -70,8 +66,18 @@ export class Player {
     return false;
   }
 
+  isInWater() {
+    const x = Math.floor(this.position.x);
+    const z = Math.floor(this.position.z);
+    return (
+      isLiquid(this.world.getBlock(x, Math.floor(this.position.y + 0.9), z)) ||
+      isLiquid(this.world.getBlock(x, Math.floor(this.position.y), z))
+    );
+  }
+
   update(dt) {
-    // Horizontal input relative to yaw.
+    this.inWater = this.isInWater();
+
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
@@ -80,24 +86,33 @@ export class Player {
     if (this.keys.has('KeyS')) wish.sub(forward);
     if (this.keys.has('KeyD')) wish.add(right);
     if (this.keys.has('KeyA')) wish.sub(right);
-    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(MOVE_SPEED);
+
+    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    let speed = sprinting ? SPRINT_SPEED : MOVE_SPEED;
+    if (this.inWater) speed = SWIM_SPEED;
+    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
 
     this.velocity.x = wish.x;
     this.velocity.z = wish.z;
-    this.velocity.y -= GRAVITY * dt;
 
-    if (this.keys.has('Space') && this.onGround) {
-      this.velocity.y = JUMP_SPEED;
-      this.onGround = false;
+    if (this.inWater) {
+      // Buoyant, slow sink; Space swims up.
+      this.velocity.y -= GRAVITY * 0.18 * dt;
+      this.velocity.y = Math.max(this.velocity.y, -2.5);
+      if (this.keys.has('Space')) this.velocity.y = SWIM_SPEED;
+    } else {
+      this.velocity.y -= GRAVITY * dt;
+      if (this.keys.has('Space') && this.onGround) {
+        this.velocity.y = JUMP_SPEED;
+        this.onGround = false;
+      }
     }
 
-    // Integrate & resolve collisions per axis.
     this.moveAxis('x', this.velocity.x * dt);
     this.moveAxis('z', this.velocity.z * dt);
     this.moveAxis('y', this.velocity.y * dt);
 
-    // Safety: never fall out of the world.
-    if (this.position.y < -10) this.spawn();
+    if (this.position.y < -20) this.spawn();
 
     this.syncCamera();
   }
@@ -145,11 +160,8 @@ export class Player {
     let t = 0;
 
     while (t <= REACH) {
-      if (y >= 0 && y < WORLD_HEIGHT && isSolid(this.world.getBlock(x, y, z))) {
-        return {
-          hit: { x, y, z },
-          place: { x: prevX, y: prevY, z: prevZ },
-        };
+      if (y >= 0 && y < HEIGHT && isSolid(this.world.getBlock(x, y, z))) {
+        return { hit: { x, y, z }, place: { x: prevX, y: prevY, z: prevZ } };
       }
       prevX = x;
       prevY = y;
@@ -171,16 +183,13 @@ export class Player {
     return null;
   }
 
-  // Prevent placing a block inside the player's own body.
   wouldOverlapPlayer(x, y, z) {
     const minX = Math.floor(this.position.x - HALF);
     const maxX = Math.floor(this.position.x + HALF);
     const minY = Math.floor(this.position.y);
-    const maxY = Math.floor(this.position.y + HEIGHT);
+    const maxY = Math.floor(this.position.y + PLAYER_HEIGHT);
     const minZ = Math.floor(this.position.z - HALF);
     const maxZ = Math.floor(this.position.z + HALF);
-    return (
-      x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ
-    );
+    return x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ;
   }
 }
