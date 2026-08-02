@@ -8,7 +8,7 @@ const DAY_LENGTH = 12;          // 하루 = 12초
 const START_MONEY = 5000;
 const BURN_DURATION = 9;        // 화재 지속 시간(초)
 const FIRE_DAILY_CHANCE = 0.08; // 소방 커버리지 밖 건물의 하루 화재 확률
-const FIRE_GRACE_DAYS = 3;      // 신축 건물의 화재 면제 기간(일)
+const FIRE_GRACE_DAYS = 5;      // 신축 건물의 화재 면제 기간(일)
 const SAVE_KEY = 'mongle-city-save-v1';
 
 const BUILDINGS = {
