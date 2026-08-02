@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>몽글몽글 시티 🏡 귀여운 도시 만들기</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header id="hud">
+    <div class="hud-left">
+      <h1>🏡 몽글몽글 시티</h1>
+    </div>
+    <div class="hud-stats">
+      <div class="stat" title="자금"><span class="stat-icon">💰</span><span id="stat-money">0</span></div>
+      <div class="stat" title="인구"><span class="stat-icon">👥</span><span id="stat-pop">0</span></div>
+      <div class="stat" title="행복도"><span class="stat-icon" id="stat-happy-face">😊</span><span id="stat-happy">50</span></div>
+      <div class="stat" title="날짜"><span class="stat-icon">📅</span><span id="stat-day">1</span>일차</div>
+      <div class="stat badge" id="badge-police" title="경찰서 커버리지 (주택 기준)">🚓 <span id="stat-police">0/0</span></div>
+      <div class="stat badge" id="badge-fire" title="소방서 커버리지 (주택 기준)">🚒 <span id="stat-fire">0/0</span></div>
+    </div>
+    <div class="hud-right">
+      <button id="btn-help" class="hud-btn">❓ 도움말</button>
+      <button id="btn-reset" class="hud-btn">🗑️ 새 도시</button>
+    </div>
+  </header>
+
+  <main id="game-area">
+    <div id="canvas-wrap">
+      <canvas id="game" width="1080" height="720"></canvas>
+    </div>
+  </main>
+
+  <div id="tile-info">&nbsp;</div>
+
+  <footer id="toolbar"><!-- 버튼은 JS에서 생성 --></footer>
+
+  <div id="toasts"></div>
+
+  <div id="help-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2>🏡 몽글몽글 시티에 어서오세요!</h2>
+      <ul>
+        <li>🛣️ <b>도로</b>를 먼저 깔아 주세요. 드래그로 길게 이을 수 있어요.</li>
+        <li>🏠 건물은 <b>도로 바로 옆</b>에 지어야 작동해요.</li>
+        <li>🚓 <b>경찰서</b>와 🚒 <b>소방서</b>는 <b>필수 시설!</b> 커버리지 안에 있어야 주민들이 이사와요.</li>
+        <li>🔥 소방서 커버리지 밖의 건물은 불이 날 수 있어요. 조심!</li>
+        <li>🚶 주민들은 집과 상점·공원·학교 사이를 알아서 돌아다녀요.</li>
+        <li>💰 매일 세금이 들어와요. 행복한 도시일수록 수입이 커져요.</li>
+        <li>🧹 철거 도구로 잘못 지은 건물이나 잔해를 치울 수 있어요.</li>
+      </ul>
+      <button id="btn-close-help" class="big-btn">시작하기! 🎉</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
