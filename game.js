@@ -7,7 +7,8 @@ const ROWS = 20;
 const DAY_LENGTH = 12;          // 하루 = 12초
 const START_MONEY = 5000;
 const BURN_DURATION = 9;        // 화재 지속 시간(초)
-const FIRE_DAILY_CHANCE = 0.12; // 소방 커버리지 밖 건물의 하루 화재 확률
+const FIRE_DAILY_CHANCE = 0.08; // 소방 커버리지 밖 건물의 하루 화재 확률
+const FIRE_GRACE_DAYS = 3;      // 신축 건물의 화재 면제 기간(일)
 const SAVE_KEY = 'mongle-city-save-v1';
 
 const BUILDINGS = {
@@ -231,6 +232,7 @@ function place(id, x, y) {
     poof(x, y, '#e8e8f0');
   } else {
     c.type = id;
+    c.builtDay = day;
     poof(x, y, BUILDINGS[id].color);
     afterBuildHints(id, x, y);
   }
@@ -483,6 +485,7 @@ function dailyFireCheck() {
       const c = cell(x, y);
       const def = BUILDINGS[c.type];
       if (!def || !def.flammable || c.burn) continue;
+      if (day - (c.builtDay || 0) < FIRE_GRACE_DAYS) continue; // 신축 유예
       if (!covFire[idx(x, y)] && Math.random() < FIRE_DAILY_CHANCE) {
         c.burn = { t: 0 };
         toast(`🔥 ${def.name}에 불이 났어요! 소방서 커버리지가 필요해요!`);
@@ -962,6 +965,7 @@ function loadSave() {
       for (let x = 0; x < COLS; x++) {
         grid[y][x].type = data.grid[y][x];
         grid[y][x].burn = null;
+        grid[y][x].builtDay = day; // 불러온 뒤에도 화재 유예 부여
       }
     }
     return true;
