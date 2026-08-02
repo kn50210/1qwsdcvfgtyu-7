@@ -48,6 +48,7 @@ const particles = [];
 let staticDirty = true;
 let mouseTile = null;
 let dragging = false;
+let lastDragTile = null;
 const hintShown = { police: false, fire: false, road: false };
 
 const canvas = document.getElementById('game');
@@ -879,11 +880,24 @@ function updateTileInfo() {
   el.textContent = parts.join(' · ');
 }
 
+// 두 타일 사이를 4방향 계단식으로 잇는 경로 (드래그가 빨라 타일을 건너뛰어도 도로가 끊기지 않게)
+function tilesBetween(a, b) {
+  const out = [];
+  let x = a.x, y = a.y;
+  while (x !== b.x || y !== b.y) {
+    if (Math.abs(b.x - x) >= Math.abs(b.y - y)) x += Math.sign(b.x - x);
+    else y += Math.sign(b.y - y);
+    out.push({ x, y });
+  }
+  return out;
+}
+
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   const t = eventToTile(e);
   if (!t) return;
   dragging = true;
+  lastDragTile = t;
   place(tool, t.x, t.y);
 });
 
@@ -891,12 +905,14 @@ canvas.addEventListener('mousemove', (e) => {
   mouseTile = eventToTile(e);
   updateTileInfo();
   if (dragging && mouseTile && (tool === 'road' || tool === 'bulldoze')) {
-    place(tool, mouseTile.x, mouseTile.y);
+    const from = lastDragTile || mouseTile;
+    for (const t of tilesBetween(from, mouseTile)) place(tool, t.x, t.y);
+    lastDragTile = mouseTile;
   }
 });
 
-window.addEventListener('mouseup', () => { dragging = false; });
-canvas.addEventListener('mouseleave', () => { mouseTile = null; dragging = false; updateTileInfo(); });
+window.addEventListener('mouseup', () => { dragging = false; lastDragTile = null; });
+canvas.addEventListener('mouseleave', () => { mouseTile = null; dragging = false; lastDragTile = null; updateTileInfo(); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ==================== 툴바 ==================== */
