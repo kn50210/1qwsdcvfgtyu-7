@@ -567,6 +567,266 @@ function roundRect(c, x, y, w, h, r) {
   c.closePath();
 }
 
+/* ==================== 3D 건물 그리기 ==================== */
+// 캐비닛 투영 깊이 벡터 (오른쪽 위로 들어가는 느낌)
+const DX = 6, DY = -4;
+
+function shade(hex, pct) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  if (pct >= 0) { r += (255 - r) * pct; g += (255 - g) * pct; b += (255 - b) * pct; }
+  else { r *= 1 + pct; g *= 1 + pct; b *= 1 + pct; }
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+
+function poly(g, pts, fill) {
+  g.fillStyle = fill;
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+  g.closePath();
+  g.fill();
+}
+
+// 앞면 + 오른쪽 면 + 윗면으로 이루어진 입체 상자
+function box3d(g, x, yb, w, h, color) {
+  poly(g, [[x + w, yb - h], [x + w + DX, yb - h + DY], [x + w + DX, yb + DY], [x + w, yb]], shade(color, -0.24));
+  poly(g, [[x, yb - h], [x + DX, yb - h + DY], [x + w + DX, yb - h + DY], [x + w, yb - h]], shade(color, 0.3));
+  g.fillStyle = color;
+  g.fillRect(x, yb - h, w, h);
+  g.strokeStyle = '#00000020';
+  g.lineWidth = 1;
+  g.strokeRect(x + 0.5, yb - h + 0.5, w - 1, h - 1);
+}
+
+function windowRect(g, x, y, w, h) {
+  g.fillStyle = '#dff0ff';
+  g.fillRect(x, y, w, h);
+  g.fillStyle = '#ffffff88';
+  g.fillRect(x, y, w, h / 2.5);
+  g.strokeStyle = '#ffffffdd';
+  g.lineWidth = 1;
+  g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+
+function emojiSign(g, cx, cy, emoji) {
+  g.fillStyle = '#fffdf7';
+  roundRect(g, cx - 6.5, cy - 6.5, 13, 13, 3);
+  g.fill();
+  g.strokeStyle = '#00000022';
+  g.lineWidth = 1;
+  g.stroke();
+  g.font = '9px serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(emoji, cx, cy + 1);
+}
+
+function drawBuilding3D(g, x, y, type, s) {
+  const px = x * TILE, py = y * TILE;
+  const yb = py + TILE - 4;   // 건물 밑변
+  const bx = px + 4, bw = 22; // 앞면 왼쪽 x / 너비
+
+  if (!s.connected) g.globalAlpha = 0.55;
+
+  // 바닥 그림자
+  g.fillStyle = '#00000018';
+  g.beginPath();
+  g.ellipse(px + TILE / 2 + 3, yb + 1, TILE / 2 - 3, 4.5, 0, 0, Math.PI * 2);
+  g.fill();
+
+  switch (type) {
+    case 'house': {
+      const wall = '#fff3e2', roof = '#ff8fae';
+      box3d(g, bx, yb, bw, 12, wall);
+      g.fillStyle = '#c98a5b';
+      g.fillRect(bx + 3, yb - 8, 5, 8);
+      g.fillStyle = '#8a5a36';
+      g.fillRect(bx + 6.5, yb - 5, 1.5, 1.5);
+      windowRect(g, bx + 12, yb - 9, 7, 5);
+      // 굴뚝 (지붕보다 먼저 → 지붕 뒤로 살짝)
+      g.fillStyle = '#e0b18a';
+      g.fillRect(bx + bw - 6, yb - 22, 4, 8);
+      // 박공 + 오른쪽 지붕 경사면
+      poly(g, [[bx - 2, yb - 12], [bx + bw + 2, yb - 12], [bx + bw / 2, yb - 23]], roof);
+      poly(g, [[bx + bw / 2, yb - 23], [bx + bw / 2 + DX, yb - 23 + DY], [bx + bw + 2 + DX, yb - 12 + DY], [bx + bw + 2, yb - 12]], shade(roof, -0.2));
+      g.strokeStyle = shade(roof, -0.32);
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(bx - 2, yb - 11.5);
+      g.lineTo(bx + bw + 2, yb - 11.5);
+      g.stroke();
+      break;
+    }
+    case 'apartment': {
+      const c = '#b7cdf7';
+      box3d(g, bx, yb, bw, 27, c);
+      box3d(g, bx + 3, yb - 27, 8, 4, shade(c, 0.12)); // 옥탑방
+      for (let r = 0; r < 3; r++) {
+        for (let col = 0; col < 2; col++) windowRect(g, bx + 3 + col * 11, yb - 25 + r * 7, 6, 5);
+      }
+      g.fillStyle = '#7d95c4';
+      g.fillRect(bx + 8, yb - 5, 6, 5);
+      break;
+    }
+    case 'shop': {
+      const c = '#ffe3a1';
+      box3d(g, bx, yb, bw, 13, c);
+      windowRect(g, bx + 2, yb - 9, 10, 6);
+      g.fillStyle = '#a5744c';
+      g.fillRect(bx + 15, yb - 8, 5, 8);
+      for (let i = 0; i < 6; i++) { // 줄무늬 차양
+        g.fillStyle = i % 2 ? '#ffffff' : '#ff9f68';
+        g.fillRect(bx - 1 + i * 4, yb - 15, 4, 4.5);
+      }
+      g.fillStyle = '#00000012';
+      g.fillRect(bx - 1, yb - 10.5, bw + 2, 1.5);
+      emojiSign(g, bx + bw / 2, yb - 20, '🏪');
+      break;
+    }
+    case 'cafe': {
+      const c = '#f7ddbd';
+      box3d(g, bx, yb, bw, 13, c);
+      windowRect(g, bx + 2, yb - 9, 9, 6);
+      g.fillStyle = '#8a5a36';
+      g.fillRect(bx + 14, yb - 8, 5, 8);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = i % 2 ? '#ffffff' : '#c08552';
+        g.fillRect(bx - 1 + i * 4, yb - 15, 4, 4.5);
+      }
+      g.fillStyle = '#00000012';
+      g.fillRect(bx - 1, yb - 10.5, bw + 2, 1.5);
+      emojiSign(g, bx + bw / 2, yb - 20, '☕');
+      break;
+    }
+    case 'school': {
+      const c = '#cfe8c9';
+      box3d(g, bx - 1, yb, bw + 2, 17, c);
+      for (let i = 0; i < 3; i++) windowRect(g, bx + 1 + i * 7, yb - 10, 5, 5);
+      g.fillStyle = '#9a6b47';
+      g.fillRect(bx + bw - 4, yb - 6, 5, 6);
+      // 시계
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(bx + bw / 2, yb - 13.5, 2.8, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#6b8f63';
+      g.lineWidth = 1;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(bx + bw / 2, yb - 13.5);
+      g.lineTo(bx + bw / 2, yb - 15.3);
+      g.moveTo(bx + bw / 2, yb - 13.5);
+      g.lineTo(bx + bw / 2 + 1.6, yb - 13.5);
+      g.stroke();
+      // 깃발
+      g.strokeStyle = '#8d6e63';
+      g.beginPath();
+      g.moveTo(bx + 2, yb - 17);
+      g.lineTo(bx + 2, yb - 25);
+      g.stroke();
+      poly(g, [[bx + 2, yb - 25], [bx + 9, yb - 23], [bx + 2, yb - 21]], '#ff6b6b');
+      break;
+    }
+    case 'police': {
+      const c = '#aac4f2';
+      box3d(g, bx, yb, bw, 15, c);
+      g.fillStyle = '#5378c9';
+      g.fillRect(bx, yb - 11, bw, 2.5);
+      windowRect(g, bx + 2, yb - 7, 5, 5);
+      windowRect(g, bx + 15, yb - 7, 5, 5);
+      g.fillStyle = '#41537a';
+      g.fillRect(bx + 9, yb - 6, 5, 6);
+      // 경광등
+      g.fillStyle = '#ff5252';
+      g.fillRect(bx + 4, yb - 18.5, 3.5, 3.5);
+      g.fillStyle = '#448aff';
+      g.fillRect(bx + 8, yb - 18.5, 3.5, 3.5);
+      emojiSign(g, bx + bw - 4, yb - 21, '🚓');
+      break;
+    }
+    case 'fire': {
+      const c = '#f7a8a8';
+      box3d(g, bx, yb, bw, 15, c);
+      g.fillStyle = '#ffffff';
+      g.fillRect(bx, yb - 12, bw, 2.5);
+      // 차고 문
+      g.fillStyle = '#efe8dc';
+      g.fillRect(bx + 2, yb - 9, 11, 9);
+      g.strokeStyle = '#cfc6b8';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(bx + 2, yb - 6);
+      g.lineTo(bx + 13, yb - 6);
+      g.moveTo(bx + 2, yb - 3);
+      g.lineTo(bx + 13, yb - 3);
+      g.stroke();
+      windowRect(g, bx + 16, yb - 8, 5, 5);
+      // 종
+      g.fillStyle = '#ffd24a';
+      g.beginPath();
+      g.arc(bx + 5, yb - 17, 2, 0, Math.PI * 2);
+      g.fill();
+      emojiSign(g, bx + bw - 4, yb - 21, '🚒');
+      break;
+    }
+    case 'hospital': {
+      const c = '#fdfdff';
+      box3d(g, bx, yb, bw, 22, c);
+      g.fillStyle = '#ff6b6b';
+      g.fillRect(bx + bw / 2 - 1.5, yb - 19.5, 3, 9);
+      g.fillRect(bx + bw / 2 - 4.5, yb - 16.5, 9, 3);
+      windowRect(g, bx + 2, yb - 9, 5, 5);
+      windowRect(g, bx + 15, yb - 9, 5, 5);
+      windowRect(g, bx + 8, yb - 6, 6, 6); // 유리 출입문
+      break;
+    }
+    case 'park': {
+      // 잔디 언덕
+      g.fillStyle = '#b9e39b';
+      g.beginPath();
+      g.ellipse(px + TILE / 2, yb - 3, 14, 7, 0, 0, Math.PI * 2);
+      g.fill();
+      // 나무 (줄기 + 2단 수풀)
+      g.fillStyle = '#a97c50';
+      g.fillRect(px + 14, py + 16, 4, 11);
+      g.fillStyle = '#5da85d';
+      g.beginPath();
+      g.arc(px + 16, py + 12, 8.5, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#74c274';
+      g.beginPath();
+      g.arc(px + 15, py + 9, 6, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#a8e6a0';
+      g.beginPath();
+      g.arc(px + 12.5, py + 7.5, 2.6, 0, Math.PI * 2);
+      g.fill();
+      // 덤불
+      g.fillStyle = '#8ed08e';
+      g.beginPath();
+      g.arc(px + 27, py + 25, 4.5, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#b2e3b2';
+      g.beginPath();
+      g.arc(px + 25.5, py + 23.5, 1.8, 0, Math.PI * 2);
+      g.fill();
+      // 꽃
+      g.fillStyle = '#ff9db3';
+      g.beginPath();
+      g.arc(px + 8, py + 28, 1.6, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffd24a';
+      g.beginPath();
+      g.arc(px + 24, py + 30, 1.6, 0, Math.PI * 2);
+      g.fill();
+      break;
+    }
+  }
+
+  g.globalAlpha = 1;
+}
+
 function renderStatic() {
   // 풀밭
   for (let y = 0; y < ROWS; y++) {
@@ -641,27 +901,12 @@ function renderStatic() {
       if (!def) continue;
       const s = buildingStatus(x, y);
 
-      // 그림자 + 몸통
-      sctx.fillStyle = '#00000018';
-      roundRect(sctx, px + 4, py + 7, TILE - 8, TILE - 9, 8);
-      sctx.fill();
-      sctx.fillStyle = s.connected ? def.color : '#e4e0e2';
-      roundRect(sctx, px + 3, py + 3, TILE - 6, TILE - 7, 8);
-      sctx.fill();
-      sctx.strokeStyle = '#ffffffaa';
-      sctx.lineWidth = 2;
-      roundRect(sctx, px + 3, py + 3, TILE - 6, TILE - 7, 8);
-      sctx.stroke();
-
-      // 아이콘
-      sctx.font = '19px serif';
-      sctx.textBaseline = 'middle';
-      if (!s.connected) sctx.globalAlpha = 0.55;
-      sctx.fillText(def.emoji, px + TILE / 2, py + TILE / 2);
-      sctx.globalAlpha = 1;
+      drawBuilding3D(sctx, x, y, c.type, s);
 
       // 경고 배지
       sctx.font = '11px serif';
+      sctx.textAlign = 'center';
+      sctx.textBaseline = 'middle';
       let bx = px + TILE - 8;
       const drawBadge = (e) => { sctx.fillText(e, bx, py + 9); bx -= 11; };
       if (!s.connected) drawBadge('⚠️');
